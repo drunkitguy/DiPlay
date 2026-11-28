@@ -771,8 +771,14 @@ object AirPlayPersistence {
     }
 
     /** Offer no CarPlay audio, so the iPhone keeps audio on its Bluetooth link with the car; applies at reconnect. */
-    fun loadCarBluetoothAudio(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CAR_BLUETOOTH_AUDIO, false)
+    fun loadCarBluetoothAudio(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Car tablet (car37): once, CarPlay audio comes to DiPlay, which plays it over the tablet's Bluetooth to the car.
+        if (!prefs.getBoolean("car37_tablet_audio", false)) {
+            prefs.edit().putBoolean("car37_tablet_audio", true).putBoolean(KEY_CAR_BLUETOOTH_AUDIO, false).commit()
+        }
+        return prefs.getBoolean(KEY_CAR_BLUETOOTH_AUDIO, false)
+    }
 
     fun saveCarBluetoothAudio(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CAR_BLUETOOTH_AUDIO, enabled).apply()

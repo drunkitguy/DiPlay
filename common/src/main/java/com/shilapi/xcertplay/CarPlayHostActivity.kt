@@ -5184,6 +5184,10 @@ open class CarPlayHostActivity : ComponentActivity() {
         appendLog(effectiveSummary)
         val carBluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(this)
         if (carBluetoothAudio) logCarBluetoothAudio()
+        else appendLog("CarPlay audio: played by DiPlay; tablet Bluetooth audio output connected=" + runCatching {
+            getSystemService(android.media.AudioManager::class.java)?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                ?.any { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+        }.getOrNull())
         return AirPlayConfig(
             deviceName = "DiPlay",
             deviceId = DiPlayBootstrap.deviceId(airPlayIdentity),
