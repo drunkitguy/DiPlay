@@ -80,10 +80,15 @@ internal object CarParking {
         if (watchingPower) return
         watchingPower = true
         val app = context.applicationContext
+        CarWatchService.start(app)
+        // A park waits for power to stay off the whole debounce; any reconnect cancels it. car37 parked twice
+        // while driving because the socket blinked off and on and only the state at the end was checked.
+        val parkIfStillOff = Runnable { if (!plugged(app)) park(app, "car power went off") }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 when (intent.action) {
                     Intent.ACTION_POWER_CONNECTED -> {
+                        main.removeCallbacks(parkIfStillOff)
                         record(app, "car power connected")
                         unpark(app)
                         connectOnNextScreen(app)
@@ -92,7 +97,8 @@ internal object CarParking {
                     Intent.ACTION_POWER_DISCONNECTED -> {
                         record(app, "car power disconnected")
                         // A cranking dip reconnects within the debounce.
-                        main.postDelayed({ if (!plugged(app)) park(app, "car power went off") }, DEBOUNCE_MILLIS)
+                        main.removeCallbacks(parkIfStillOff)
+                        main.postDelayed(parkIfStillOff, DEBOUNCE_MILLIS)
                     }
                     // Parking turned the screen off; someone woke it, so give back normal brightness for a while.
                     Intent.ACTION_SCREEN_ON -> if (parked(app)) prefs(app).let {

@@ -444,7 +444,10 @@ open class CarPlayHostActivity : ComponentActivity() {
             if (isDestroyed) return@runOnUiThread
             appendLog("Car off: stopping CarPlay")
             pinForCarPlay(false, ::appendLog)
-            exitApplication()
+            // Keep the process: its car power watch opens CarPlay on the next drive.
+            restoreSettingsBaseline()
+            finishAndRemoveTask()
+            shutdown(terminateProcess = false, reason = "car off")
         }
     }
     private var statusScrollView: ScrollView? = null
