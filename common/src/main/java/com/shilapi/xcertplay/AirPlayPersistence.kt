@@ -304,6 +304,20 @@ object AirPlayPersistence {
             .apply()
     }
 
+    /**
+     * Car tablet: the Lenovo plays navigation-guidance usage silently on its speaker (car37 report),
+     * so prompts move once to the music stream; DiPlay's navigation slider still sets their level.
+     */
+    fun migrateCar38NavigationToMusic(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean("car38_nav_music", false)) return
+        val edit = prefs.edit().putBoolean("car38_nav_music", true)
+        if (loadNavigationAudioChannel(context) == 0) {
+            edit.putInt(KEY_NAVIGATION_AUDIO_CHANNEL, android.media.AudioManager.STREAM_MUSIC)
+        }
+        edit.commit()
+    }
+
     fun loadNavigationAudioChannel(context: Context): Int {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // Inherit the legacy value only when the new key is absent; preserve fresh-install and explicit 0 defaults.

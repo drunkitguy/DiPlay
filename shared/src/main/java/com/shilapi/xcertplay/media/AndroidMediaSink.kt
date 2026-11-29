@@ -1853,6 +1853,8 @@ private class AudioRenderer(
     private val ambientBands = AmbientMusicBandAnalyzer(format.sampleRate, pcmChannels)
     private var ambientRendererToken = 0L
     private var writtenFramesThisWindow = 0L
+    /** Loudest 16-bit sample written this stats window; 0 means the phone sent silence. */
+    private var peakThisWindow = 0
     private var writeErrorsThisWindow = 0
     private var lastWriteErrorCode: Int? = null
     private var zeroWritesThisWindow = 0
@@ -2175,6 +2177,21 @@ private class AudioRenderer(
         NavigationAudioGain.scalePcm16(data, offset, length, db)
     }
 
+    private fun pcm16Peak(data: ByteArray, offset: Int, length: Int): Int {
+        var peak = 0
+        var i = offset
+        val end = offset + (length and 1.inv())
+        while (i < end) {
+            val sample = (data[i + 1].toInt() shl 8) or (data[i].toInt() and 0xff)
+            if (sample > peak) peak = sample else if (-sample > peak) peak = -sample
+            i += 2
+        }
+        return peak
+    }
+
+    private fun peakDbfs(peak: Int): String =
+        if (peak == 0) "silent" else Math.round(20 * kotlin.math.log10(peak / 32768.0)).toString()
+
     private fun audioAttributesFor(
         selection: AudioChannelSelection,
         streamOverride: Int,
@@ -2453,6 +2470,7 @@ private class AudioRenderer(
         voiceFilter?.process(data, offset, length)
         applyNavigationAttenuation()
         attenuateNavigation(data, offset, length)
+        peakThisWindow = maxOf(peakThisWindow, pcm16Peak(data, offset, length))
         if (!fadeApplied) {
             applyFadeIn(data, offset, length)
             fadeApplied = true
@@ -2670,13 +2688,14 @@ private class AudioRenderer(
             val decoderLine = "Audio: decoder stats audioType=${format.audioType} codec=${format.codec} " +
                 "inputQueuedTotal=$inputQueued inputDroppedTotal=$inputDropped " +
                 "shortOpusPacketsTotal=$shortOpusPackets decoderUnavailablePacketsTotal=$decoderUnavailablePackets " +
-                "outputBuffersTotal=$outputBuffers ended=$force"
+                "outputBuffersTotal=$outputBuffers peakDbfs=${peakDbfs(peakThisWindow)} ended=$force"
             Log.i(STATS_TAG, decoderLine)
             runCatching { report(decoderLine) }
         }
         statsLastUnderruns = underruns
         maxWriteMs = 0L
         writtenFramesThisWindow = 0L
+        peakThisWindow = 0
         writeErrorsThisWindow = 0
         lastWriteErrorCode = null
         zeroWritesThisWindow = 0
