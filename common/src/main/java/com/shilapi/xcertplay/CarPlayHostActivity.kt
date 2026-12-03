@@ -5185,12 +5185,16 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         appendLog(support.details)
         appendLog(effectiveSummary)
-        val carBluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(this)
-        if (carBluetoothAudio) logCarBluetoothAudio()
-        else appendLog("CarPlay audio: played by DiPlay; tablet Bluetooth audio output connected=" + runCatching {
+        val tabletBluetoothAudio = runCatching {
             getSystemService(android.media.AudioManager::class.java)?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
                 ?.any { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
-        }.getOrNull())
+        }.getOrNull()
+        // Car tablet (car39 report): with no tablet Bluetooth audio, the iPhone kept music and Siri on its own
+        // Bluetooth to the car and sent only navigation prompts here, to the tablet speaker, unheard. Offer no
+        // CarPlay audio then, so the iPhone plays everything to the car itself.
+        val carBluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(this) || tabletBluetoothAudio == false
+        if (carBluetoothAudio) logCarBluetoothAudio()
+        else appendLog("CarPlay audio: played by DiPlay; tablet Bluetooth audio output connected=$tabletBluetoothAudio")
         return AirPlayConfig(
             deviceName = "DiPlay",
             deviceId = DiPlayBootstrap.deviceId(airPlayIdentity),
